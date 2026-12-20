@@ -10,6 +10,8 @@ This repository currently contains the first ChatGPT-compatible MCP integration 
 - `src/core/router.ts`: deterministic domain routing.
 - `src/core/analyzer.ts`: structured analysis framework and safety notices.
 - `src/server.ts`: stateless Streamable HTTP MCP server.
+- `src/stdio.ts`: local stdio MCP entrypoint for the standalone plugin.
+- `plugin/`: Claude plugin manifest, skill, widget and MCP configuration; generate its server bundle with `npm run bundle:plugin`.
 - `public/humanitus.html`: optional MCP Apps widget.
 - `tests/`: routing and safety regression tests.
 
@@ -76,7 +78,8 @@ The server uses the official MCP TypeScript SDK and Apps SDK resource helpers. T
 ## Security
 
 - Do not commit credentials.
-- `HUMANITUS_API_TOKEN` optionally enables a static Bearer-token gate for controlled, single-tenant deployments.
+- `HUMANITUS_API_TOKEN` optionally enables a static Bearer-token gate for controlled, single-tenant deployments; token comparison uses fixed-length SHA-256 digests and constant-time comparison.
+- `HUMANITUS_ALLOWED_ORIGINS` accepts a comma-separated CORS allow-list. An empty value preserves permissive local-development behaviour only; set explicit production origins.
 - For multi-user distribution or customer-specific data, implement OAuth 2.1 and per-user authorization before publication.
 - Restrict CORS and allowed hosts to the actual deployment environment before production.
 - The initial tools are read-only and do not access personal records or execute external actions.
