@@ -32,6 +32,11 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.ok(Math.abs(z.gradient[0]! - (3 + Math.cos(2))) < 1e-12);
     assert.ok(Math.abs(z.gradient[1]! - 8) < 1e-12);
   });
+  it("returns a finite zero gradient for the square root of a constant zero", () => {
+    const result = Dual.constant(0, 2).sqrt();
+    assert.equal(result.value, 0);
+    assert.deepEqual(result.gradient, [0, 0]);
+  });
   it("checks dimensions and mathematical domains", () => {
     assert.throws(() => Dual.variable(1, 1, 2), /index/);
     assert.throws(() => Dual.constant(1, 1).add(Dual.constant(1, 2)), /dimensions/);
