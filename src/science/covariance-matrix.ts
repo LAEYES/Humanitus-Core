@@ -33,8 +33,8 @@ export class CovarianceMatrix {
       a[i]![j] = mean; a[j]![i] = mean;
     }
     // Semidefinite LDLᵀ test; zero pivots require a zero residual column.
-    const l = Array.from({ length: n }, (_, i) =>
-      Array.from({ length: n }, (_, j) => i === j ? 1 : 0));
+    const l: number[][] = Array.from({ length: n }, (_, i) =>
+      Array.from({ length: n }, (_, j): number => i === j ? 1 : 0));
     const d = Array<number>(n).fill(0);
     for (let k = 0; k < n; k++) {
       let pivot = a[k]![k]!;
