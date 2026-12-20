@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { McpServer, StdioServerTransport } from "@modelcontextprotocol/server";
+import { McpServer } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import {
   registerAppResource,
   registerAppTool,
