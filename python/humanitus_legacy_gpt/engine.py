@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .providers import GPT2LocalProvider, OpenAILegacyCompletionProvider, TextProvider
+from .providers import DEFAULT_GPT2_MODEL, GPT2LocalProvider, OpenAILegacyCompletionProvider, TextProvider
 from .types import GenerationRequest, GenerationResult
 
 class HumanitusLegacyEngine:
@@ -8,7 +8,7 @@ class HumanitusLegacyEngine:
         self.provider = provider
 
     @classmethod
-    def gpt2(cls, model_id: str = "gpt2", device: str = "auto") -> "HumanitusLegacyEngine":
+    def gpt2(cls, model_id: str = DEFAULT_GPT2_MODEL, device: str = "auto") -> "HumanitusLegacyEngine":
         return cls(GPT2LocalProvider(model_id=model_id, device=device))
 
     @classmethod
