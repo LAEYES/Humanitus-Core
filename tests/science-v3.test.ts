@@ -40,6 +40,14 @@ describe("Scientific Core v3 covariance", () => {
     const out = sigma.propagate([[1e100, -1e100]]);
     assert.equal(out.at(0, 0), 0);
   });
+  it("rounds a propagated negative variance to zero only within a floating-point error bound", () => {
+    const sigma = new CovarianceMatrix([
+      [0.4208334383266875, 0.4936928756958374],
+      [0.4936928756958374, 0.5791665616733124],
+    ]);
+    const out = sigma.propagate([[-0.7610299348076347, 0.6487167627915033]]);
+    assert.equal(out.at(0, 0), 0);
+  });
   it("rejects propagation overflow instead of returning non-finite covariance", () => {
     const sigma = new CovarianceMatrix([[1e308]]);
     assert.throws(() => sigma.propagate([[1e100]]), /overflow/);
