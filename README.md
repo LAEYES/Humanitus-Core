@@ -100,3 +100,15 @@ The foundation kernel adds deterministic, provider-neutral contracts for evidenc
 - `tests/foundation.test.ts`: regression tests for accepted and rejected evidence/claim structures.
 
 The quality gate validates structure and provenance only. It does not prove that a source is authentic, that an excerpt supports a claim, or that a claim is true. Those require retrieval, source verification and semantic entailment checks in later modules.
+
+
+## Scientific Core v1
+
+The scientific kernel provides deterministic SI dimensional algebra and quantity arithmetic:
+
+- `src/science/dimensions.ts`: seven-axis SI dimension vectors (m, kg, s, A, K, mol, cd) and exponent algebra.
+- `src/science/units.ts`: explicit unit registry and compatible-unit conversion to coherent SI units.
+- `src/science/quantity.ts`: dimension-aware addition, subtraction, multiplication and division.
+- `tests/science.test.ts`: conversion, dimensional consistency, arithmetic and uncertainty regression tests.
+
+Uncertainties are absolute standard uncertainties. Multiplication and division use first-order propagation assuming statistically independent inputs; covariance is not modelled in v1. The implementation uses JavaScript IEEE-754 numbers and does not claim arbitrary precision or metrological certification. Affine temperature scales (such as degrees Celsius) are intentionally excluded from this multiplicative conversion registry.
