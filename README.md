@@ -112,3 +112,13 @@ The scientific kernel provides deterministic SI dimensional algebra and quantity
 - `tests/science.test.ts`: conversion, dimensional consistency, arithmetic and uncertainty regression tests.
 
 Uncertainties are absolute standard uncertainties. Multiplication and division use first-order propagation assuming statistically independent inputs; covariance is not modelled in v1. The implementation uses JavaScript IEEE-754 numbers and does not claim arbitrary precision or metrological certification. Affine temperature scales (such as degrees Celsius) are intentionally excluded from this multiplicative conversion registry.
+
+
+### Scientific precision extension
+
+The Scientific Core v1 extension adds:
+
+- `src/science/rational.ts`: exact rational arithmetic using arbitrary-size BigInt numerator/denominator values, including decimal and scientific-notation parsing.
+- Covariance-aware first-order uncertainty propagation for addition, subtraction, multiplication and division. The supplied covariance is expressed in coherent SI units and checked against the Cauchy–Schwarz bound.
+
+The rational type provides exact arithmetic for rational inputs; conversion to JavaScript number is explicitly lossy. Quantity and uncertainty propagation still use IEEE-754 numbers. First-order propagation is an approximation and is not suitable without further analysis for strongly nonlinear models, non-Gaussian distributions, or near-singular denominators. A full covariance-matrix API and affine temperature units remain future work.
