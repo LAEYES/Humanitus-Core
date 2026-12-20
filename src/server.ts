@@ -166,7 +166,8 @@ function createHumanitusMcpServer(): McpServer {
     {
       title: "Registre des moteurs Humanitus",
       description: "Liste les fournisseurs explicitement configurés et vérifie leur disponibilité. Ne télécharge ni ne démarre aucun modèle.",
-      inputSchema: z.object({}),
+      inputSchema: {},
+      _meta: { ui: { resourceUri: WIDGET_URI } },
       outputSchema: z.object({
         models: z.array(z.object({
           id: z.string(), provider: z.string(), displayName: z.string(),
