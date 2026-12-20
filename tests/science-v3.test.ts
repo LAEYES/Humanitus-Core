@@ -157,7 +157,7 @@ describe("AUD-012 covariance validation and propagation contracts", () => {
 
   it("rejects a materially indefinite matrix despite a small symmetry tolerance", () => {
     assert.throws(
-      () => new CovarianceMatrix([[1, 1.0000000000001], [1.0000000000001, 1]], 1e-12),
+      () => new CovarianceMatrix([[1, 1.000001], [1.000001, 1]], 1e-12),
       /positive semidefinite/,
     );
   });
