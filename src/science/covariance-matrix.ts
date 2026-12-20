@@ -17,7 +17,8 @@ export class CovarianceMatrix {
       if (!Number.isFinite(v)) throw new RangeError("Covariance entries must be finite");
       return v;
     }));
-    const scale = a.reduce((maximum, row) =>\n      row.reduce((rowMaximum, value) => Math.max(rowMaximum, Math.abs(value)), maximum), 0);
+    const scale = a.reduce((maximum, row) =>
+      row.reduce((rowMaximum, value) => Math.max(rowMaximum, Math.abs(value)), maximum), 0);
     const eps = tolerance * scale;
     for (let i = 0; i < n; i++) {
       if (a[i]![i]! < -eps) throw new RangeError("Covariance diagonal must be non-negative");
