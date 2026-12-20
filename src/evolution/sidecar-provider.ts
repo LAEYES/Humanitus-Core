@@ -1,8 +1,8 @@
-import type { EngineHealth, GenerationRequest, GenerationResponse, ModelProvider } from "./types.js";
+import type { EngineHealth, GenerationRequest, GenerationResponse, ModelDescriptor, ModelProvider } from "./types.js";
 
 /** Adapter for the private Python sidecar. It never downloads model weights in Node. */
 export class PythonSidecarProvider implements ModelProvider {
-  readonly descriptor = {
+  readonly descriptor: ModelDescriptor = {
     id: "humanitus.gpt2-xl",
     provider: "python-sidecar",
     displayName: "Humanitus Legacy GPT-2 XL",
