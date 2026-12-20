@@ -79,6 +79,20 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.ok(Math.abs(z.gradient[0]! - (3 + Math.cos(2))) < 1e-12);
     assert.ok(Math.abs(z.gradient[1]! - 8) < 1e-12);
   });
+  it("computes a finite cancelling product-rule derivative without intermediate overflow", () => {
+    const left = new Dual(1e100, [1e308]);
+    const right = new Dual(1e100, [-1e308]);
+    const result = left.mul(right);
+    assert.equal(result.value, 1e200);
+    assert.equal(result.gradient[0], 0);
+  });
+  it("preserves a representable product-rule derivative when one product underflows", () => {
+    const left = new Dual(1e-200, [1e-200]);
+    const right = new Dual(1e-200, [1e200]);
+    const result = left.mul(right);
+    assert.equal(result.value, 0);
+    assert.equal(result.gradient[0], 1);
+  });
   it("avoids squaring the divisor in the quotient derivative", () => {
     const x = new Dual(1e308, [1]);
     const y = new Dual(1e200, [0]);
