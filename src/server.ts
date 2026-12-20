@@ -12,6 +12,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { analyzeRequest } from "./core/analyzer.js";
 import { routeRequest } from "./core/router.js";
+import { enrichWithLegacyModel } from "./core/llm.js";
 import { HUMANITUS_DOMAINS } from "./core/types.js";
 
 const VERSION = "0.1.0";
@@ -71,11 +72,12 @@ function createHumanitusMcpServer(): McpServer {
       _meta: { ui: { resourceUri: WIDGET_URI } },
     },
     async (args) => {
-      const result = analyzeRequest({
+      const framework = analyzeRequest({
         query: args.query,
         locale: args.locale,
         ...(args.requestedDomain ? { requestedDomain: args.requestedDomain } : {}),
       });
+      const result = await enrichWithLegacyModel(framework, args.query);
       return {
         content: [{ type: "text", text: result.summary }],
         structuredContent: result,
@@ -136,10 +138,10 @@ function createHumanitusMcpServer(): McpServer {
         version: VERSION,
         domains: [...HUMANITUS_DOMAINS],
         tools: ["humanitus_analyze", "humanitus_route", "humanitus_capabilities"],
-        status: "MCP server scaffold; deterministic routing and analysis framework active.",
+        status: "MCP server active; deterministic routing with optional GPT-2 XL sidecar.",
         limitations: [
           "No external evidence search provider configured.",
-          "No LLM inference provider configured.",
+          "GPT-2 XL inference is optional and requires a separately configured private Python sidecar.",
           "OAuth 2.1 is not implemented; optional bearer token is intended only for controlled single-tenant deployments.",
         ],
       };
