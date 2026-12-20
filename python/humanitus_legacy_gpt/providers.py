@@ -1,16 +1,18 @@
-"""Optional provider adapters. Imports are delayed so the core has no hard ML dependency."""
+""""Optional provider adapters. Imports are delayed so the core has no hard ML dependency."""
 from __future__ import annotations
 
 import os
 from typing import Protocol
 from .types import GenerationRequest, GenerationResult
 
+DEFAULT_GPT2_MODEL = "gpt2-xl"
+
 class TextProvider(Protocol):
     def generate(self, request: GenerationRequest) -> GenerationResult: ...
 
 class GPT2LocalProvider:
-    """Local GPT-2 inference via Hugging Face Transformers; downloads weights on first use."""
-    def __init__(self, model_id: str = "gpt2", device: str = "auto") -> None:
+    """Local GPT-2 XL inference via Hugging Face Transformers; downloads weights on first use."""
+    def __init__(self, model_id: str = DEFAULT_GPT2_MODEL, device: str = "auto") -> None:
         self.model_id = model_id
         self.device = device
         self._tokenizer = None
@@ -23,9 +25,7 @@ class GPT2LocalProvider:
             import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer
         except ImportError as exc:
-            raise RuntimeError(
-                "Install the local extra: pip install '.[local-gpt2]'"
-            ) from exc
+            raise RuntimeError("Install the local extra: pip install '.[local-gpt2]'") from exc
         self._tokenizer = AutoTokenizer.from_pretrained(self.model_id)
         self._model = AutoModelForCausalLM.from_pretrained(self.model_id)
         if self.device == "auto":
@@ -57,7 +57,10 @@ class GPT2LocalProvider:
             model=self.model_id,
             finish_reason="eos_or_token_limit",
             usage={"completion_tokens": int(generated.shape[0])},
-            warnings=("GPT-2 is a 2019-era base language model, not the original Humanitus checkpoint.",),
+            warnings=(
+                "GPT-2 XL is a 2019-era base language model, not the original Humanitus checkpoint.",
+                "GPT-2 XL has approximately 1.5 billion parameters and requires substantial RAM/VRAM.",
+            ),
         )
 
 class OpenAILegacyCompletionProvider:
@@ -71,26 +74,17 @@ class OpenAILegacyCompletionProvider:
         try:
             import openai
         except ImportError as exc:
-            raise RuntimeError(
-                "Install the legacy SDK extra: pip install '.[openai-legacy]'"
-            ) from exc
-        # The 0.27.x SDK uses the historic Completion endpoint, not Chat Completions.
+            raise RuntimeError("Install the legacy SDK extra: pip install '.[openai-legacy]'") from exc
         openai.api_key = os.environ["OPENAI_API_KEY"]
         response = openai.Completion.create(
-            model=self.model,
-            prompt=request.prompt,
-            max_tokens=request.max_new_tokens,
-            temperature=request.temperature,
-            top_p=request.top_p,
-            stop=request.stop,
+            model=self.model, prompt=request.prompt, max_tokens=request.max_new_tokens,
+            temperature=request.temperature, top_p=request.top_p, stop=request.stop,
         )
         choice = response["choices"][0]
         usage = response.get("usage", {})
         return GenerationResult(
-            text=choice.get("text", ""),
-            provider="openai-legacy-completions",
-            model=self.model,
-            finish_reason=choice.get("finish_reason", "unknown"),
+            text=choice.get("text", ""), provider="openai-legacy-completions",
+            model=self.model, finish_reason=choice.get("finish_reason", "unknown"),
             usage={
                 "prompt_tokens": int(usage.get("prompt_tokens", 0)),
                 "completion_tokens": int(usage.get("completion_tokens", 0)),
@@ -98,3 +92,4 @@ class OpenAILegacyCompletionProvider:
             },
             warnings=("Historic GPT-3-era endpoint; availability depends on current provider access and model retirement status.",),
         )
+"
