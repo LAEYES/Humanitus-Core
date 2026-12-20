@@ -14,11 +14,13 @@ import { analyzeRequest } from "./core/analyzer.js";
 import { routeRequest } from "./core/router.js";
 import { enrichWithLegacyModel } from "./core/llm.js";
 import { HUMANITUS_DOMAINS } from "./core/types.js";
+import { createDefaultRegistry } from "./evolution/default-registry.js";
 
 const VERSION = "0.1.0";
 const MCP_PATH = "/mcp";
 const WIDGET_URI = "ui://humanitus/analysis.html";
 const widgetHtml = readFileSync(new URL("../public/humanitus.html", import.meta.url), "utf8");
+const modelRegistry = createDefaultRegistry();
 
 const domainSchema = z.enum(HUMANITUS_DOMAINS);
 const requestSchema = z.object({
@@ -147,6 +149,38 @@ function createHumanitusMcpServer(): McpServer {
       };
       return {
         content: [{ type: "text", text: "Humanitus Core MCP is operational." }],
+        structuredContent: result,
+      };
+    },
+  );
+
+  registerAppTool(
+    server,
+    "humanitus_models",
+    {
+      title: "Registre des moteurs Humanitus",
+      description: "Liste les fournisseurs explicitement configurés et vérifie leur disponibilité. Ne télécharge ni ne démarre aucun modèle.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        models: z.array(z.object({
+          id: z.string(), provider: z.string(), displayName: z.string(),
+          revision: z.string(), capabilities: z.array(z.string()), experimental: z.boolean(),
+          health: z.object({ available: z.boolean(), status: z.string(), details: z.string().optional() }),
+        })),
+        count: z.number(),
+      }),
+    },
+    async () => {
+      const descriptors = modelRegistry.list();
+      const models = await Promise.all(descriptors.map(async (descriptor) => ({
+        ...descriptor,
+        health: await modelRegistry.health(descriptor.id),
+      })));
+      const result = { models, count: models.length };
+      return {
+        content: [{ type: "text", text: models.length
+          ? `${models.length} moteur(s) configuré(s) dans Humanitus.`
+          : "Aucun fournisseur de modèle configuré. Le registre reste disponible pour de futurs adaptateurs." }],
         structuredContent: result,
       };
     },
