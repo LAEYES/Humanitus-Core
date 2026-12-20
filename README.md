@@ -22,11 +22,14 @@ The evolution layer introduces provider-neutral contracts without making any mod
 
 - `src/evolution/types.ts`: provider, generation, health and evaluation contracts.
 - `src/evolution/registry.ts`: explicit in-memory provider registration and health lookup.
+- `src/evolution/sidecar-provider.ts`: optional adapter for the private Python GPT-2 XL sidecar.
+- `src/evolution/default-registry.ts`: registers the sidecar only when its URL and token are configured.
+- MCP tool `humanitus_models`: lists configured providers and their reported health.
 - `src/evolution/evaluator.ts`: sequential benchmark execution with latency and optional exact-match reporting.
 - `src/evolution/lineage.ts`: SHA-256 dataset/output fingerprints and run metadata.
 - `tests/evolution.test.ts`: registry and lineage regression tests.
 
-This is an experimental foundation, not an autonomous learning system. It does not train models, modify its own code, promote model versions, or claim that exact-match/latency scores measure factual quality. Provider registration and model promotion remain explicit engineering actions. The existing GPT-2 XL sidecar remains optional and is not yet registered as a provider in this evolution registry.
+This is an experimental foundation, not an autonomous learning system. It does not train models, modify its own code, promote model versions, or claim that exact-match/latency scores measure factual quality. Provider registration and model promotion remain explicit engineering actions. The existing GPT-2 XL sidecar can now be registered as an experimental provider when `HUMANITUS_LLM_URL` and `HUMANITUS_LLM_TOKEN` are configured. The MCP tool `humanitus_models` reports the configured provider and sidecar reachability. A healthy HTTP response does not prove that model weights are loaded or that inference quality is acceptable.
 
 ## Requirements
 
