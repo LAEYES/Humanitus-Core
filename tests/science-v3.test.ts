@@ -35,6 +35,11 @@ describe("Scientific Core v3 covariance", () => {
     assert.equal(out.at(0, 2), out.at(2, 0));
     assert.equal(out.at(1, 2), out.at(2, 1));
   });
+  it("avoids intermediate overflow for a cancelling high-magnitude Jacobian", () => {
+    const sigma = new CovarianceMatrix([[1e308, 1e308], [1e308, 1e308]]);
+    const out = sigma.propagate([[1e100, -1e100]]);
+    assert.equal(out.at(0, 0), 0);
+  });
   it("rejects propagation overflow instead of returning non-finite covariance", () => {
     const sigma = new CovarianceMatrix([[1e308]]);
     assert.throws(() => sigma.propagate([[1e100]]), /overflow/);
