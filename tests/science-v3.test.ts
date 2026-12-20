@@ -41,7 +41,7 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.throws(() => Dual.variable(1, 1, 2), /index/);
     assert.throws(() => Dual.constant(1, 1).add(Dual.constant(1, 2)), /dimensions/);
     assert.throws(() => Dual.constant(0, 1).log(), /positive/);
-    assert.throws(() => Dual.constant(0, 1).sqrt(), /undefined/);
+    assert.throws(() => Dual.variable(0, 1, 0).sqrt(), /undefined/);
     assert.throws(() => Dual.constant(1, 1).div(Dual.constant(0, 1)), /zero/);
   });
 });
