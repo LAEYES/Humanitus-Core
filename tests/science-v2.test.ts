@@ -18,6 +18,12 @@ describe("Scientific Core v2 exact extensions", () => {
     assert.equal(a.multiply(b).toString(), "[-12, 15]");
   });
 
+  it("divides by intervals excluding zero", () => {
+    const a = RationalInterval.point(Rational.parse("1"));
+    const b = new RationalInterval(Rational.parse("2"), Rational.parse("4"));
+    assert.equal(a.divide(b).toString(), "[1/4, 1/2]");
+  });
+
   it("rejects division by an interval containing zero", () => {
     const a = RationalInterval.point(Rational.parse("1"));
     const b = new RationalInterval(Rational.parse("-1"), Rational.parse("2"));
