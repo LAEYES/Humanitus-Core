@@ -7,18 +7,16 @@ export interface AffineUnitDefinition {
   readonly offset: Rational;
 }
 
-const temperature = [0, 0, 0, 0, 1, 0, 0] as const;
 const units: ReadonlyMap<string, AffineUnitDefinition> = new Map([
-  ["K", { symbol: "K", scale: Rational.parse("1"), offset: Rational.parse("0") }],
-  ["degC", { symbol: "degC", scale: Rational.parse("1"), offset: Rational.parse("273.15") }],
-  ["degF", { symbol: "degF", scale: Rational.parse("5/9"), offset: Rational.parse("45967/180") }],
+  ["K", { symbol: "K", scale: new Rational(1n), offset: new Rational(0n) }],
+  ["degC", { symbol: "degC", scale: new Rational(1n), offset: Rational.parse("273.15") }],
+  ["degF", { symbol: "degF", scale: new Rational(5n, 9n), offset: new Rational(45967n, 180n) }],
 ]);
 
 export function convertTemperatureExact(value: Rational, from: string, to: string): Rational {
   const source = units.get(from);
   const target = units.get(to);
   if (!source || !target) throw new RangeError("Unknown affine temperature unit");
-  if (temperature.length !== 7) throw new Error("Invalid temperature dimension definition");
   const kelvin = value.multiply(source.scale).add(source.offset);
   return kelvin.subtract(target.offset).divide(target.scale);
 }
