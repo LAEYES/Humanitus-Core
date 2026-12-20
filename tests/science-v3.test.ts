@@ -153,3 +153,22 @@ describe("AUD-009 Dual.pow numerical edge cases", () => {
     assert.throws(() => Dual.variable(0, 1, 0).pow(0.5), /differentiable domain/);
   });
 });
+
+describe("AUD-010 Dual.exp underflow robustness", () => {
+  it("preserves a representable derivative when exp(value) alone underflows", () => {
+    const input = new Dual(-746, [1e308]);
+    const result = input.exp();
+    assert.equal(result.value, 0);
+    assert.ok(Number.isFinite(result.gradient[0]!));
+    assert.ok(result.gradient[0]! > 0);
+    const expected = Math.exp(-746 + Math.log(1e308));
+    assert.ok(Number.isFinite(expected));
+    assert.ok(Math.abs(result.gradient[0]! - expected) <= expected * 1e-12);
+  });
+
+  it("preserves exact zero gradients when the exponential value underflows", () => {
+    const result = new Dual(-746, [0]).exp();
+    assert.equal(result.value, 0);
+    assert.equal(result.gradient[0], 0);
+  });
+});
