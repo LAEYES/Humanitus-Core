@@ -1,7 +1,10 @@
 /**
  * Dense covariance matrix utilities.
- * PSD and symmetry checks are floating-point checks with scale-aware tolerance,
- * not formal proofs. Inputs are copied to prevent external mutation.
+ *
+ * Symmetry is checked pairwise using a relative tolerance. Positive
+ * semidefiniteness is checked on a diagonally normalized correlation matrix
+ * with symmetric diagonal pivoting. These floating-point checks are not
+ * formal proofs and do not certify measurement or model validity.
  */
 export class CovarianceMatrix {
   readonly size: number;
@@ -17,49 +20,86 @@ export class CovarianceMatrix {
       if (!Number.isFinite(v)) throw new RangeError("Covariance entries must be finite");
       return v;
     }));
-    const scale = a.reduce((maximum, row) =>
-      row.reduce((rowMaximum, value) => Math.max(rowMaximum, Math.abs(value)), maximum), 0);
-    const eps = tolerance * scale;
+    const diagonalScale = a.reduce((m, row, i) => Math.max(m, Math.abs(row[i]!)), 0);
+    const diagonalTolerance = tolerance * diagonalScale;
+
     for (let i = 0; i < n; i++) {
-      if (a[i]![i]! < -eps) throw new RangeError("Covariance diagonal must be non-negative");
+      if (a[i]![i]! < -diagonalTolerance) {
+        throw new RangeError("Covariance diagonal must be non-negative");
+      }
+      if (a[i]![i]! < 0) a[i]![i] = 0;
       for (let j = i + 1; j < n; j++) {
-        if (Math.abs(a[i]![j]! - a[j]![i]!) > eps) {
+        const x = a[i]![j]!, y = a[j]![i]!;
+        const pairScale = Math.max(Math.abs(x), Math.abs(y));
+        if (Math.abs(x - y) > tolerance * pairScale) {
           throw new RangeError("Covariance matrix must be symmetric");
         }
+        const mean = x / 2 + y / 2;
+        a[i]![j] = mean;
+        a[j]![i] = mean;
       }
     }
-    // Symmetrize only within the accepted tolerance.
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const mean = (a[i]![j]! + a[j]![i]!) / 2;
-      a[i]![j] = mean; a[j]![i] = mean;
-    }
-    // Semidefinite LDLᵀ test; zero pivots require a zero residual column.
-    const l: number[][] = Array.from({ length: n }, (_, i) =>
-      Array.from({ length: n }, (_, j): number => i === j ? 1 : 0));
-    const d = Array<number>(n).fill(0);
-    for (let k = 0; k < n; k++) {
-      let pivot = a[k]![k]!;
-      for (let s = 0; s < k; s++) pivot -= l[k]![s]! * l[k]![s]! * d[s]!;
-      if (pivot < -eps) throw new RangeError("Covariance matrix must be positive semidefinite");
-      if (Math.abs(pivot) <= eps) {
-        d[k] = 0;
-        for (let i = k + 1; i < n; i++) {
-          let residual = a[i]![k]!;
-          for (let s = 0; s < k; s++) residual -= l[i]![s]! * l[k]![s]! * d[s]!;
-          if (Math.abs(residual) > eps) {
+
+    // Normalize by standard deviations to remove covariance scale disparity.
+    const standardDeviations = a.map((row, i) => Math.sqrt(row[i]!));
+    const normalized = Array.from({ length: n }, (_, i) =>
+      Array.from({ length: n }, (_, j) => {
+        if (i === j) return rowDiagonal(a, i) === 0 ? 0 : 1;
+        const denominator = standardDeviations[i]! * standardDeviations[j]!;
+        if (denominator === 0) {
+          if (a[i]![j] !== 0) {
             throw new RangeError("Covariance matrix must be positive semidefinite");
           }
-          l[i]![k] = 0;
+          return 0;
         }
-      } else {
-        d[k] = pivot;
-        for (let i = k + 1; i < n; i++) {
-          let residual = a[i]![k]!;
-          for (let s = 0; s < k; s++) residual -= l[i]![s]! * l[k]![s]! * d[s]!;
-          l[i]![k] = residual / pivot;
+        const value = a[i]![j]! / denominator;
+        if (!Number.isFinite(value)) {
+          throw new RangeError("Covariance matrix must be positive semidefinite");
+        }
+        return value;
+      }));
+
+    // Symmetric diagonal-pivoted Schur-complement test on the normalized matrix.
+    for (let k = 0; k < n; k++) {
+      let pivotIndex = k;
+      for (let i = k + 1; i < n; i++) {
+        if (normalized[i]![i]! > normalized[pivotIndex]![pivotIndex]!) pivotIndex = i;
+      }
+      if (pivotIndex !== k) {
+        [normalized[k], normalized[pivotIndex]] = [normalized[pivotIndex]!, normalized[k]!];
+        for (let i = 0; i < n; i++) {
+          const value = normalized[i]![k]!;
+          normalized[i]![k] = normalized[i]![pivotIndex]!;
+          normalized[i]![pivotIndex] = value;
         }
       }
+      const pivot = normalized[k]![k]!;
+      if (pivot < -tolerance) {
+        throw new RangeError("Covariance matrix must be positive semidefinite");
+      }
+      if (pivot <= tolerance) {
+        for (let i = k; i < n; i++) for (let j = k; j < n; j++) {
+          if (Math.abs(normalized[i]![j]!) > tolerance) {
+            throw new RangeError("Covariance matrix must be positive semidefinite");
+          }
+        }
+        break;
+      }
+      for (let i = k + 1; i < n; i++) {
+        for (let j = i; j < n; j++) {
+          const updated = normalized[j]![i]! -
+            (normalized[i]![k]! * normalized[j]![k]!) / pivot;
+          if (!Number.isFinite(updated)) {
+            throw new RangeError("Covariance matrix must be positive semidefinite");
+          }
+          normalized[j]![i] = updated;
+          normalized[i]![j] = updated;
+        }
+      }
+      for (let i = k + 1; i < n; i++) normalized[i]![k] = 0;
+      for (let j = k + 1; j < n; j++) normalized[k]![j] = 0;
     }
+
     this.size = n;
     this.#values = a.map((row) => Object.freeze(row.slice()));
   }
@@ -97,4 +137,8 @@ export class CovarianceMatrix {
       }));
     return new CovarianceMatrix(result);
   }
+}
+
+function rowDiagonal(matrix: readonly (readonly number[])[], index: number): number {
+  return matrix[index]![index]!;
 }
