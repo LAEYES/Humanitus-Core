@@ -47,3 +47,33 @@ test("personal medical questions receive a safety notice", () => {
   assert.equal(result.selectedModule, "health");
   assert.match(result.safetyNotice ?? "", /professionnel de santé/);
 });
+
+
+test("does not route on word fragments (besoin ≠ soin)", () => {
+  const result = routeRequest({
+    query: "J'ai besoin d'un plan pour mon association",
+    locale: "fr-FR",
+  });
+  assert.equal(result.primaryDomain, "general");
+});
+
+test("does not match science/economy inside other words (conscience, écouter)", () => {
+  const result = routeRequest({
+    query: "Il faut écouter la conscience collective",
+    locale: "fr-FR",
+  });
+  assert.equal(result.primaryDomain, "general");
+  for (const score of result.scores) assert.deepEqual(score.signals, []);
+});
+
+test("still matches plurals and words after an apostrophe", () => {
+  const result = routeRequest({
+    query: "Les modèles de financement de l'hôpital et des soins",
+    locale: "fr-FR",
+  });
+  assert.equal(result.primaryDomain, "health");
+  const health = result.scores.find((s) => s.domain === "health");
+  assert.deepEqual(health?.signals.sort(), ["hôpital", "soin"].sort());
+  const science = result.scores.find((s) => s.domain === "science");
+  assert.deepEqual(science?.signals, ["modèle"]);
+});
