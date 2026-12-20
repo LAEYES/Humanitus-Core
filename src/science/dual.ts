@@ -149,7 +149,24 @@ export class Dual {
       throw new RangeError("Power is outside the real differentiable domain");
     }
     const result = this.value ** exponent;
-    const derivative = exponent === 0 ? 0 : exponent * this.value ** (exponent - 1);
-    return new Dual(result, this.gradient.map((x) => derivative * x));
+    const derivativePower = exponent === 0 ? 0 : this.value ** (exponent - 1);
+    const gradient = this.gradient.map((x) => {
+      if (exponent === 0 || x === 0) return 0;
+      const derivative = exponent * derivativePower;
+      const direct = derivative * x;
+      if (Number.isFinite(direct)) return direct;
+
+      // Recover a representable derivative when an intermediate product
+      // overflows. This fallback is intentionally limited to positive bases;
+      // negative bases with integer exponents retain the direct IEEE path.
+      if (this.value > 0) {
+        const logMagnitude = Math.log(Math.abs(exponent)) +
+          (exponent - 1) * Math.log(this.value) + Math.log(Math.abs(x));
+        const magnitude = Math.exp(logMagnitude);
+        return Math.sign(exponent) * Math.sign(x) * magnitude;
+      }
+      return direct;
+    });
+    return new Dual(result, gradient);
   }
 }
