@@ -20,14 +20,13 @@ export class CovarianceMatrix {
       if (!Number.isFinite(v)) throw new RangeError("Covariance entries must be finite");
       return v;
     }));
-    const diagonalScale = a.reduce((m, row, i) => Math.max(m, Math.abs(row[i]!)), 0);
-    const diagonalTolerance = tolerance * diagonalScale;
 
     for (let i = 0; i < n; i++) {
-      if (a[i]![i]! < -diagonalTolerance) {
+      // A covariance diagonal is a variance and cannot be negative. Do not
+      // compare it with a matrix-global scale: that can hide invalid values.
+      if (a[i]![i]! < 0) {
         throw new RangeError("Covariance diagonal must be non-negative");
       }
-      if (a[i]![i]! < 0) a[i]![i] = 0;
       for (let j = i + 1; j < n; j++) {
         const x = a[i]![j]!, y = a[j]![i]!;
         const pairScale = Math.max(Math.abs(x), Math.abs(y));
