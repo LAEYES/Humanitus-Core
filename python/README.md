@@ -49,3 +49,17 @@ The historic API/model may no longer be enabled. GPT-3 weights were hosted, not 
 No verified 2020 Humanitus checkpoint, tokenizer, training corpus, fine-tuning script, original Python source, or exact model identifier has yet been recovered. Preserve original files unchanged, record hashes, recover original prompts and dependencies, then compare outputs on a frozen regression corpus before replacing any current engine.
 
 The Python package remains isolated from the TypeScript MCP server; it does not yet expose a network inference service or automatically connect to the MCP tools.
+
+## MCP + GPT-2 XL sidecar
+
+The TypeScript MCP server can call a separate, long-lived Python inference process. This avoids loading 1.5B parameters in Node or reloading weights on every tool call.
+
+Install the model extra in the Python environment, then set the same high-entropy secret in both services:
+
+    pip install -e "./python[local-gpt2]"
+    export HUMANITUS_LLM_TOKEN="replace-with-a-long-random-secret"
+    python -m humanitus_legacy_gpt.service
+
+The sidecar binds to 127.0.0.1:8790 by default. Configure the MCP process with the same HUMANITUS_LLM_TOKEN and HUMANITUS_LLM_URL=http://127.0.0.1:8790. Do not expose the sidecar publicly. The first generation downloads model weights; allow substantial RAM/VRAM and startup time. The MCP request has a 90-second timeout and falls back to the deterministic framework if the sidecar is unavailable.
+
+GPT-2 XL is a base model, not an instruction-tuned assistant. Generated text is unverified and must not be presented as evidence or used for medical decisions. The original 2020 Humanitus checkpoint remains unrecovered.
