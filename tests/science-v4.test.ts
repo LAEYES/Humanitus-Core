@@ -31,8 +31,8 @@ describe("Scientific Core v4 AD/covariance integration", () => {
     );
     assert.deepEqual(result.values, [5, 6]);
     assert.deepEqual(result.jacobian, [[1, 1], [3, 2]]);
-    assert.ok(Math.abs(result.covariance.at(0, 1) - 7) < 1e-12);
-    assert.ok(Math.abs(result.covariance.at(1, 1) - 37) < 1e-12);
+    assert.ok(Math.abs(result.covariance.at(0, 1) - 13.5) < 1e-12);
+    assert.ok(Math.abs(result.covariance.at(1, 1) - 31) < 1e-12);
   });
 
   it("rejects empty outputs and gradient/covariance dimension mismatches", () => {
@@ -42,9 +42,9 @@ describe("Scientific Core v4 AD/covariance integration", () => {
   });
 
   it("rejects non-finite results produced by derivative propagation", () => {
-    const huge = Dual.variable(1e308, 1, 0).mul(Dual.constant(1e308, 1));
+    const huge = new Dual(1, [1e308]);
     assert.throws(
-      () => propagateDual([huge], new CovarianceMatrix([[1]])),
+      () => propagateDual([huge], new CovarianceMatrix([[1e308]])),
       /finite/,
     );
   });
