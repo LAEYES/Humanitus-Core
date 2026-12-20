@@ -133,9 +133,14 @@ describe("AUD-009 Dual.pow numerical edge cases", () => {
   it("preserves a representable gradient when the power derivative overflows before scaling", () => {
     const base = new Dual(Number.MIN_VALUE, [1e-300]);
     const result = base.pow(0.01);
+    const expected = Math.exp(
+      Math.log(0.01) + (0.01 - 1) * Math.log(Number.MIN_VALUE) + Math.log(1e-300),
+    );
     assert.ok(Number.isFinite(result.value));
+    assert.ok(Number.isFinite(expected));
     assert.ok(Number.isFinite(result.gradient[0]!));
     assert.ok(result.gradient[0]! > 0);
+    assert.ok(Math.abs(result.gradient[0]! - expected) <= expected * 1e-12);
   });
 
   it("keeps zero gradients exactly zero for a finite power", () => {
