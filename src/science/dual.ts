@@ -124,7 +124,15 @@ export class Dual {
 
   exp(): Dual {
     const result = Math.exp(this.value);
-    return new Dual(result, this.gradient.map((x) => result * x));
+    return new Dual(result, this.gradient.map((x) => {
+      const direct = result * x;
+      // exp(value) can underflow to zero while exp(value) * gradient is
+      // still representable. Combine logarithms before exponentiation.
+      if (direct === 0 && result === 0 && x !== 0) {
+        return Math.sign(x) * Math.exp(this.value + Math.log(Math.abs(x)));
+      }
+      return direct;
+    }));
   }
 
   log(): Dual {
@@ -154,11 +162,11 @@ export class Dual {
       if (exponent === 0 || x === 0) return 0;
       const derivative = exponent * derivativePower;
       const direct = derivative * x;
-      if (Number.isFinite(direct)) return direct;
+      if (Number.isFinite(direct) && !(direct === 0 && derivativePower === 0 && x !== 0)) return direct;
 
       // Recover a representable derivative when an intermediate product
-      // overflows. This fallback is intentionally limited to positive bases;
-      // negative bases with integer exponents retain the direct IEEE path.
+      // overflows or underflows. This fallback is intentionally limited to
+      // positive bases; negative bases with integer exponents retain the direct IEEE path.
       if (this.value > 0) {
         const logMagnitude = Math.log(Math.abs(exponent)) +
           (exponent - 1) * Math.log(this.value) + Math.log(Math.abs(x));
