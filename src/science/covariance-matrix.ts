@@ -128,12 +128,21 @@ export class CovarianceMatrix {
         for (let k = 0; k < n; k++) { sum += jacobian[i]![k]! * this.#values[k]![j]!; if (!Number.isFinite(sum)) throw new RangeError("Covariance propagation overflow"); }
         return sum;
       }));
-    const result = Array.from({ length: m }, (_, i) =>
-      Array.from({ length: m }, (_, j) => {
+    // Compute one triangle only. Independent evaluation of (i,j) and (j,i)
+    // can accumulate terms in different orders and introduce artificial
+    // asymmetry into an exactly symmetric mathematical result.
+    const result = Array.from({ length: m }, () => Array<number>(m).fill(0));
+    for (let i = 0; i < m; i++) {
+      for (let j = i; j < m; j++) {
         let sum = 0;
-        for (let k = 0; k < n; k++) { sum += temp[i]![k]! * jacobian[j]![k]!; if (!Number.isFinite(sum)) throw new RangeError("Covariance propagation overflow"); }
-        return sum;
-      }));
+        for (let k = 0; k < n; k++) {
+          sum += temp[i]![k]! * jacobian[j]![k]!;
+          if (!Number.isFinite(sum)) throw new RangeError("Covariance propagation overflow");
+        }
+        result[i]![j] = sum;
+        result[j]![i] = sum;
+      }
+    }
     return new CovarianceMatrix(result);
   }
 }
