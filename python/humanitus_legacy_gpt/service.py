@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .engine import HumanitusLegacyEngine
@@ -12,6 +13,7 @@ MAX_BODY = 48_000
 MAX_PROMPT_CHARS = 12_000
 MAX_TOKENS = 512
 TOKEN = os.environ.get("HUMANITUS_LLM_TOKEN", "")
+INFERENCE_LOCK = Lock()
 ENGINE = HumanitusLegacyEngine.gpt2(
     model_id=os.environ.get("HUMANITUS_GPT2_MODEL", "gpt2-xl"),
     device=os.environ.get("HUMANITUS_GPT2_DEVICE", "auto"),
@@ -55,12 +57,13 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or not 1 <= max_tokens <= MAX_TOKENS:
                 self._json(400, {"error": "invalid_max_new_tokens"})
                 return
-            result = ENGINE.generate(
-                prompt,
-                max_new_tokens=max_tokens,
-                temperature=float(body.get("temperature", 0.7)),
-                top_p=float(body.get("top_p", 0.9)),
-            )
+            with INFERENCE_LOCK:
+                result = ENGINE.generate(
+                    prompt,
+                    max_new_tokens=max_tokens,
+                    temperature=float(body.get("temperature", 0.7)),
+                    top_p=float(body.get("top_p", 0.9)),
+                )
             self._json(200, {
                 "text": result.text,
                 "provider": result.provider,
