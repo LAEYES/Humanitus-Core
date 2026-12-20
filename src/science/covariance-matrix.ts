@@ -162,7 +162,11 @@ export class CovarianceMatrix {
         }
 
         // Preserve exact zero before restoring scales.
-        if (value !== 0) value *= rowScales[i]! * rowScales[j]!;
+        if (value !== 0) {
+          // Apply scales sequentially: their product may overflow even when
+          // multiplying the normalized covariance by each scale is finite.
+          value = (value * rowScales[i]!) * rowScales[j]!;
+        }
         if (!Number.isFinite(value)) throw new RangeError("Covariance propagation overflow");
         result[i]![j] = value;
         result[j]![i] = value;
