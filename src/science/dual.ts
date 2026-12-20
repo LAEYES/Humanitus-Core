@@ -105,7 +105,7 @@ export class Dual {
     if (other.value === 0) throw new RangeError("Division by zero");
     const quotient = this.value / other.value;
     return new Dual(quotient, this.gradient.map((x, i) =>
-      x / other.value - quotient * (other.gradient[i]! / other.value)));
+      sumProducts(x, 1, -quotient, other.gradient[i]!) / other.value));
   }
 
   sin(): Dual {
