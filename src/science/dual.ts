@@ -1,4 +1,56 @@
 /** Forward-mode dual number carrying a dense gradient vector. */
+/**
+ * Computes a*b + c*d while avoiding overflow in either product when the
+ * finite sum is representable. Products are decomposed into binary mantissas
+ * and exponents, aligned, added, then rescaled.
+ */
+function sumProducts(a: number, b: number, c: number, d: number): number {
+  const decompose = (value: number): readonly [number, number] => {
+    if (value === 0) return [0, 0];
+    const sign = value < 0 ? -1 : 1;
+    let magnitude = Math.abs(value);
+    let adjustment = 0;
+    if (magnitude < 2 ** -1022) {
+      magnitude *= 2 ** 54;
+      adjustment = -54;
+    }
+    const exponent = Math.floor(Math.log2(magnitude)) + 1;
+    const power = exponent === 1024 ? magnitude * (2 ** -1024) : magnitude / (2 ** exponent);
+    return [sign * power, exponent + adjustment];
+  };
+  const [am, ae] = decompose(a);
+  const [bm, be] = decompose(b);
+  const [cm, ce] = decompose(c);
+  const [dm, de] = decompose(d);
+  const p = am * bm;
+  const q = cm * dm;
+  const pe = ae + be;
+  const qe = ce + de;
+  if (p === 0) return scaleBinary(q, qe);
+  if (q === 0) return scaleBinary(p, pe);
+  const commonExponent = Math.max(pe, qe);
+  const aligned = p * (2 ** Math.max(-1074, pe - commonExponent)) +
+    q * (2 ** Math.max(-1074, qe - commonExponent));
+  return aligned === 0 ? 0 : scaleBinary(aligned, commonExponent);
+}
+
+function scaleBinary(value: number, exponent: number): number {
+  if (value === 0) return 0;
+  let result = value;
+  let remaining = exponent;
+  while (remaining > 1023) {
+    result *= 2 ** 1023;
+    remaining -= 1023;
+    if (!Number.isFinite(result)) return result;
+  }
+  while (remaining < -1022) {
+    result *= 2 ** -1022;
+    remaining += 1022;
+    if (result === 0) return 0;
+  }
+  return result * (2 ** remaining);
+}
+
 export class Dual {
   readonly value: number;
   readonly gradient: readonly number[];
@@ -45,7 +97,7 @@ export class Dual {
   mul(other: Dual): Dual {
     this.#assertSameDimension(other);
     return new Dual(this.value * other.value,
-      this.gradient.map((x, i) => x * other.value + this.value * other.gradient[i]!));
+      this.gradient.map((x, i) => sumProducts(x, other.value, this.value, other.gradient[i]!)));
   }
 
   div(other: Dual): Dual {
