@@ -121,18 +121,48 @@ export class CovarianceMatrix {
         return sum;
       }));
     const result = Array.from({ length: m }, () => Array<number>(m).fill(0));
+    const unitRoundoff = Number.EPSILON / 2;
+    const gamma = (operations: number): number => {
+      const product = operations * unitRoundoff;
+      return product >= 1 ? Number.POSITIVE_INFINITY : product / (1 - product);
+    };
     for (let i = 0; i < m; i++) {
       for (let j = i; j < m; j++) {
         let normalizedValue = 0;
+        let absoluteSecondStageSum = 0;
         for (let k = 0; k < n; k++) {
-          normalizedValue += temp[i]![k]! * scaled[j]![k]!;
-          if (!Number.isFinite(normalizedValue)) throw new RangeError("Covariance propagation overflow");
+          const term = temp[i]![k]! * scaled[j]![k]!;
+          normalizedValue += term;
+          absoluteSecondStageSum += Math.abs(term);
+          if (!Number.isFinite(normalizedValue) || !Number.isFinite(absoluteSecondStageSum)) {
+            throw new RangeError("Covariance propagation overflow");
+          }
         }
-        // Preserve exact zero before restoring scales: scale multiplication
-        // must not turn a mathematically cancelled result into NaN.
-        const value = normalizedValue === 0
-          ? 0
-          : normalizedValue * rowScales[i]! * rowScales[j]!;
+
+        let value = normalizedValue;
+        if (i === j && normalizedValue < 0) {
+          // Bound rounding from both matrix-product stages. Only a negative
+          // diagonal within this computed forward-error bound is rounded to
+          // zero; materially negative variances remain hard failures.
+          let firstStageErrorScale = 0;
+          for (let k = 0; k < n; k++) {
+            let innerAbsoluteSum = 0;
+            for (let l = 0; l < n; l++) {
+              innerAbsoluteSum += Math.abs(scaled[i]![l]! * this.#values[l]![k]!);
+            }
+            firstStageErrorScale += Math.abs(scaled[i]![k]!) * innerAbsoluteSum;
+          }
+          const errorBound =
+            gamma(2 * n) * absoluteSecondStageSum +
+            gamma(n) * firstStageErrorScale;
+          if (!Number.isFinite(errorBound) || -normalizedValue > errorBound) {
+            throw new RangeError("Covariance propagation produced a negative variance beyond rounding error");
+          }
+          value = 0;
+        }
+
+        // Preserve exact zero before restoring scales.
+        if (value !== 0) value *= rowScales[i]! * rowScales[j]!;
         if (!Number.isFinite(value)) throw new RangeError("Covariance propagation overflow");
         result[i]![j] = value;
         result[j]![i] = value;
