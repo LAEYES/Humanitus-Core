@@ -1,72 +1,51 @@
-# Humanitus Legacy GPT (2020-era compatibility)
+# Humanitus Legacy GPT — GPT-2 XL
 
-This package adds a **compatibility layer**, not a recovered original checkpoint.
+This package adds a compatibility layer, not a recovered original Humanitus checkpoint.
 
-## What it supports
+## Default model
 
-- Local GPT-2 inference through Hugging Face Transformers.
-- The historic OpenAI Python 0.27.10 Completions API adapter for GPT-3-era model IDs such as `davinci`, subject to current provider availability.
+Humanitus Legacy GPT now selects GPT-2 XL by default (Hugging Face model ID: gpt2-xl), approximately 1.5 billion parameters. The model weights are downloaded on first inference and are not committed to this repository.
 
-## Historical distinction
+GPT-2 XL is a 2019-era base language model. It is not evidence that Humanitus used this exact checkpoint in 2020, and it is not instruction-tuned like a modern assistant model.
 
-GPT-2 was released before 2020 and can be run locally when its weights are downloaded. GPT-3 was introduced in 2020 as a hosted API model family; its weights were not distributed as a normal downloadable Python package. Therefore an API adapter cannot recover private model weights, past account access, or the exact model used by Humanitus.
+## Hardware and memory
 
-This repository currently has no verified 2020 Humanitus checkpoint, tokenizer, training corpus, fine-tuning script, or original Python source. The adapter deliberately reports that limitation.
+GPT-2 XL is substantially heavier than GPT-2 base. Plan for several gigabytes of model weights plus runtime memory; practical inference may require a GPU with sufficient VRAM or CPU offload/quantization. The current adapter loads standard Transformers weights and does not implement quantization or offload. A first download requires network access.
 
 ## Install
 
 From the repository root:
 
-```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -e "./python[dev,local-gpt2]"
-pytest python/tests
-```
+    python -m venv .venv
+    . .venv/bin/activate
+    pip install -e "./python[dev,local-gpt2]"
+    pytest python/tests
 
-For the historic API adapter instead:
+## Run the default GPT-2 XL model
 
-```bash
-pip install -e "./python[openai-legacy]"
-export OPENAI_API_KEY="..."
-```
+    from humanitus_legacy_gpt import HumanitusLegacyEngine
 
-Do not commit API keys or downloaded model weights.
+    engine = HumanitusLegacyEngine.gpt2()
+    result = engine.generate(
+        "Humanitus: analyse the following problem:",
+        max_new_tokens=160,
+        temperature=0.7,
+    )
+    print(result.text)
 
-## Local GPT-2 example
+You can explicitly select another compatible Transformers causal language model by passing its Hugging Face model ID to gpt2(model_id=...).
 
-```python
-from humanitus_legacy_gpt import HumanitusLegacyEngine
+## Optional historic GPT-3-era API adapter
 
-engine = HumanitusLegacyEngine.gpt2(model_id="gpt2")
-result = engine.generate(
-    "Humanitus: analyse the following problem:",
-    max_new_tokens=160,
-    temperature=0.7,
-)
-print(result.text)
-```
+Install the historic API adapter with:
 
-## GPT-3-era API example
+    pip install -e "./python[openai-legacy]"
+    export OPENAI_API_KEY="..."
 
-```python
-from humanitus_legacy_gpt import HumanitusLegacyEngine
+The historic API/model may no longer be enabled. GPT-3 weights were hosted, not distributed as a normal downloadable Python package.
 
-engine = HumanitusLegacyEngine.openai_2020(model="davinci")
-result = engine.generate("Humanitus: analyse the following problem:")
-print(result.text)
-```
+## Historical reconstruction status
 
-The legacy endpoint/model may no longer be enabled by the provider. This package does not claim that a 2020 model remains callable.
+No verified 2020 Humanitus checkpoint, tokenizer, training corpus, fine-tuning script, original Python source, or exact model identifier has yet been recovered. Preserve original files unchanged, record hashes, recover original prompts and dependencies, then compare outputs on a frozen regression corpus before replacing any current engine.
 
-## Reconstruction protocol
-
-1. Preserve original Humanitus files unchanged and record hashes.
-2. Recover the exact 2020 prompt, system instructions, Python source, model identifier and dependency versions.
-3. Identify whether the original used local GPT-2, hosted GPT-3, or another model.
-4. Add a provider adapter only after the model identity is evidenced.
-5. Compare outputs on a frozen regression corpus before replacing any current engine.
-
-## Scope
-
-The package contains no original Humanitus prompts and does not invent them. It is an isolated adapter to keep the current TypeScript MCP server independent from Python ML dependencies.
+The Python package remains isolated from the TypeScript MCP server; it does not yet expose a network inference service or automatically connect to the MCP tools.
