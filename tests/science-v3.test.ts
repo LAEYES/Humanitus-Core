@@ -107,6 +107,13 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.equal(result.value, 1e200);
     assert.equal(result.gradient[0], -1e300);
   });
+  it("preserves exact cancellation when both quotient derivative terms overflow separately", () => {
+    const x = new Dual(1e-308, [1e308]);
+    const y = new Dual(1e-308, [1e308]);
+    const result = x.div(y);
+    assert.equal(result.value, 1);
+    assert.equal(result.gradient[0], 0);
+  });
   it("returns a finite zero gradient for the square root of a constant zero", () => {
     const result = Dual.constant(0, 2).sqrt();
     assert.equal(result.value, 0);
