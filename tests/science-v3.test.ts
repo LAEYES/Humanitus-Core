@@ -153,3 +153,38 @@ describe("AUD-009 Dual.pow numerical edge cases", () => {
     assert.throws(() => Dual.variable(0, 1, 0).pow(0.5), /differentiable domain/);
   });
 });
+
+describe("AUD-011 Dual operation invariants", () => {
+  it("does not expose mutable gradient storage", () => {
+    const source = [1, 2];
+    const value = new Dual(3, source);
+    source[0] = 99;
+    assert.deepEqual(value.gradient, [1, 2]);
+    assert.throws(() => {
+      (value.gradient as number[])[0] = 7;
+    }, TypeError);
+    assert.deepEqual(value.gradient, [1, 2]);
+  });
+
+  it("preserves gradient dimension across every unary operation", () => {
+    const input = new Dual(2, [1, -3, 0.5]);
+    const results = [
+      input.sin(), input.cos(), input.exp(), input.log(), input.sqrt(), input.pow(3),
+    ];
+    for (const result of results) assert.equal(result.gradient.length, 3);
+  });
+
+  it("rejects non-finite scalar and gradient outputs consistently", () => {
+    const huge = new Dual(Number.MAX_VALUE, [Number.MAX_VALUE]);
+    assert.throws(() => huge.add(huge), /finite/);
+    assert.throws(() => huge.mul(huge), /finite/);
+    assert.throws(() => huge.exp(), /finite/);
+  });
+
+  it("keeps constant-operation gradients exactly zero", () => {
+    const input = Dual.constant(2, 4);
+    for (const result of [
+      input.sin(), input.cos(), input.exp(), input.log(), input.sqrt(), input.pow(3),
+    ]) assert.ok(result.gradient.every((value) => value === 0));
+  });
+});
