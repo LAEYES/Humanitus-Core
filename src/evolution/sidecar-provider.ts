@@ -7,7 +7,7 @@ export class PythonSidecarProvider implements ModelProvider {
     provider: "python-sidecar",
     displayName: "Humanitus Legacy GPT-2 XL",
     revision: process.env.HUMANITUS_GPT2_MODEL ?? "gpt2-xl",
-    capabilities: ["generation"] as const,
+    capabilities: ["generation"],
     experimental: true,
   };
 
