@@ -48,7 +48,7 @@ The historic API/model may no longer be enabled. GPT-3 weights were hosted, not 
 
 No verified 2020 Humanitus checkpoint, tokenizer, training corpus, fine-tuning script, original Python source, or exact model identifier has yet been recovered. Preserve original files unchanged, record hashes, recover original prompts and dependencies, then compare outputs on a frozen regression corpus before replacing any current engine.
 
-The Python package remains isolated from the TypeScript MCP server; it does not yet expose a network inference service or automatically connect to the MCP tools.
+The Python package exposes an optional authenticated localhost sidecar, connected to the MCP analysis tool when configured.
 
 ## MCP + GPT-2 XL sidecar
 
