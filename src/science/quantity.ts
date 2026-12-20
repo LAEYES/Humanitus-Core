@@ -28,36 +28,59 @@ function assertCompatible(a: Quantity, b: Quantity): void {
 }
 
 function checked(result: Quantity): Quantity {
-  if (![result.value, result.uncertainty].every(Number.isFinite)) {
-    throw new RangeError("Arithmetic overflow");
+  if (![result.value, result.uncertainty].every(Number.isFinite) || result.uncertainty < 0) {
+    throw new RangeError("Arithmetic overflow or invalid propagated uncertainty");
   }
   return result;
 }
 
-export function add(a: Quantity, b: Quantity): Quantity {
+function covarianceOf(a: Quantity, b: Quantity, covariance: number): number {
+  if (!Number.isFinite(covariance)) throw new RangeError("Covariance must be finite");
+  const bound = a.uncertainty * b.uncertainty;
+  if (Math.abs(covariance) > bound + Number.EPSILON * Math.max(1, bound) * 8) {
+    throw new RangeError("Covariance violates the Cauchy-Schwarz bound");
+  }
+  return covariance;
+}
+
+function propagatedVariance(da: number, db: number, a: Quantity, b: Quantity, covariance: number): number {
+  const variance = da * da * a.uncertainty ** 2 +
+    db * db * b.uncertainty ** 2 + 2 * da * db * covariance;
+  if (variance < -Number.EPSILON * Math.max(1, Math.abs(variance)) * 16) {
+    throw new RangeError("Propagated variance is negative");
+  }
+  return Math.max(0, variance);
+}
+
+export function add(a: Quantity, b: Quantity, covariance = 0): Quantity {
   assertCompatible(a, b);
+  const cov = covarianceOf(a, b, covariance);
   return checked({ value: a.value + b.value, dimension: a.dimension,
-    uncertainty: Math.hypot(a.uncertainty, b.uncertainty) });
+    uncertainty: Math.sqrt(propagatedVariance(1, 1, a, b, cov)) });
 }
 
-export function subtract(a: Quantity, b: Quantity): Quantity {
+export function subtract(a: Quantity, b: Quantity, covariance = 0): Quantity {
   assertCompatible(a, b);
+  const cov = covarianceOf(a, b, covariance);
   return checked({ value: a.value - b.value, dimension: a.dimension,
-    uncertainty: Math.hypot(a.uncertainty, b.uncertainty) });
+    uncertainty: Math.sqrt(propagatedVariance(1, -1, a, b, cov)) });
 }
 
-/** First-order propagation, assuming statistically independent inputs. */
-export function multiply(a: Quantity, b: Quantity): Quantity {
-  const uncertainty = Math.hypot(b.value * a.uncertainty, a.value * b.uncertainty);
+/** First-order Taylor propagation with optional covariance in coherent SI units. */
+export function multiply(a: Quantity, b: Quantity, covariance = 0): Quantity {
+  const cov = covarianceOf(a, b, covariance);
+  const uncertainty = Math.sqrt(propagatedVariance(b.value, a.value, a, b, cov));
   return checked({ value: a.value * b.value,
     dimension: multiplyDimensions(a.dimension, b.dimension), uncertainty });
 }
 
-/** First-order propagation, assuming statistically independent inputs. */
-export function divide(a: Quantity, b: Quantity): Quantity {
+/** First-order Taylor propagation with optional covariance in coherent SI units. */
+export function divide(a: Quantity, b: Quantity, covariance = 0): Quantity {
   if (b.value === 0) throw new RangeError("Division by zero");
-  const uncertainty = Math.hypot(a.uncertainty / b.value,
-    (a.value * b.uncertainty) / (b.value * b.value));
+  const cov = covarianceOf(a, b, covariance);
+  const da = 1 / b.value;
+  const db = -a.value / (b.value * b.value);
+  const uncertainty = Math.sqrt(propagatedVariance(da, db, a, b, cov));
   return checked({ value: a.value / b.value,
     dimension: divideDimensions(a.dimension, b.dimension), uncertainty });
 }
