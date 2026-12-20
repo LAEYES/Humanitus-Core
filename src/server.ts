@@ -140,7 +140,7 @@ function createHumanitusMcpServer(): McpServer {
         limitations: z.array(z.string()),
       }),
     },
-    async () => {
+    async (_args) => {
       const result = {
         name: "Humanitus Core",
         version: VERSION,
@@ -154,7 +154,7 @@ function createHumanitusMcpServer(): McpServer {
         ],
       };
       return {
-        content: [{ type: "text", text: "Humanitus Core MCP is operational." }],
+        content: [{ type: "text" as const, text: "Humanitus Core MCP is operational." }],
         structuredContent: result,
       };
     },
@@ -177,7 +177,7 @@ function createHumanitusMcpServer(): McpServer {
         count: z.number(),
       }),
     },
-    async () => {
+    async (_args) => {
       const descriptors = modelRegistry.list();
       const models = await Promise.all(descriptors.map(async (descriptor) => ({
         ...descriptor,
@@ -185,7 +185,7 @@ function createHumanitusMcpServer(): McpServer {
       })));
       const result = { models, count: models.length };
       return {
-        content: [{ type: "text", text: models.length
+        content: [{ type: "text" as const, text: models.length
           ? `${models.length} moteur(s) configuré(s) dans Humanitus.`
           : "Aucun fournisseur de modèle configuré. Le registre reste disponible pour de futurs adaptateurs." }],
         structuredContent: result,
