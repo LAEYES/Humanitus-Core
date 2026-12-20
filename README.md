@@ -122,3 +122,12 @@ The Scientific Core v1 extension adds:
 - Covariance-aware first-order uncertainty propagation for addition, subtraction, multiplication and division. The supplied covariance is expressed in coherent SI units and checked against the Cauchy–Schwarz bound.
 
 The rational type provides exact arithmetic for rational inputs; conversion to JavaScript number is explicitly lossy. Quantity and uncertainty propagation still use IEEE-754 numbers. First-order propagation is an approximation and is not suitable without further analysis for strongly nonlinear models, non-Gaussian distributions, or near-singular denominators. A full covariance-matrix API and affine temperature units remain future work.
+
+
+### Scientific Core v2 — exact intervals and affine units
+
+- `src/science/interval.ts`: closed interval arithmetic over exact rational endpoints, including addition, subtraction, multiplication and division. Division rejects any denominator interval containing zero.
+- `src/science/affine-units.ts`: exact Celsius/Fahrenheit/Kelvin conversion using scale and offset; affine temperature conversions are kept separate from multiplicative unit conversion.
+- `tests/science-v2.test.ts`: endpoint, sign-change, zero-crossing and temperature conversion tests.
+
+Interval endpoints and arithmetic are exact for rational inputs. This does not by itself certify a physical model or measurement bounds: the caller must justify the input intervals. The API currently supports scalar intervals, not a full interval automatic-differentiation or matrix engine.
