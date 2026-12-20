@@ -40,6 +40,11 @@ describe("Scientific Core v3 covariance", () => {
     const out = sigma.propagate([[1e100, -1e100]]);
     assert.equal(out.at(0, 0), 0);
   });
+  it("restores large Jacobian row scales without overflowing their intermediate product", () => {
+    const sigma = new CovarianceMatrix([[1e-200]]);
+    const out = sigma.propagate([[1e200]]);
+    assert.equal(out.at(0, 0), 1e200);
+  });
   it("rounds a propagated negative variance to zero only within a floating-point error bound", () => {
     const sigma = new CovarianceMatrix([
       [0.4208334383266875, 0.4936928756958374],
