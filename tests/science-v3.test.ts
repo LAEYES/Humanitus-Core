@@ -127,3 +127,38 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.throws(() => Dual.constant(1, 1).div(Dual.constant(0, 1)), /zero/);
   });
 });
+
+
+describe("AUD-012 covariance validation and propagation contracts", () => {
+  it("defensively copies covariance input and returned arrays", () => {
+    const source = [[2, 0.5], [0.5, 3]];
+    const covariance = new CovarianceMatrix(source);
+    source[0]![0] = 999;
+    const exported = covariance.toArray();
+    exported[0]![0] = 777;
+    assert.equal(covariance.at(0, 0), 2);
+    assert.equal(covariance.at(0, 1), 0.5);
+  });
+
+  it("rejects ragged, empty and non-finite Jacobians", () => {
+    const covariance = new CovarianceMatrix([[1, 0], [0, 1]]);
+    assert.throws(() => covariance.propagate([]), /Jacobian/);
+    assert.throws(() => covariance.propagate([[1], [1, 2]]), /Jacobian/);
+    assert.throws(() => covariance.propagate([[1, Number.POSITIVE_INFINITY]]), /finite/);
+  });
+
+  it("returns an exact zero covariance for zero Jacobian rows", () => {
+    const covariance = new CovarianceMatrix([[2, 0.25], [0.25, 4]]);
+    const result = covariance.propagate([[0, 0], [1, -2]]);
+    assert.equal(result.at(0, 0), 0);
+    assert.equal(result.at(0, 1), 0);
+    assert.equal(result.at(1, 0), 0);
+  });
+
+  it("rejects a materially indefinite matrix despite a small symmetry tolerance", () => {
+    assert.throws(
+      () => new CovarianceMatrix([[1, 1.0000000000001], [1.0000000000001, 1]], 1e-12),
+      /positive semidefinite/,
+    );
+  });
+});
