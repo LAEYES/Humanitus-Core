@@ -13,6 +13,11 @@ describe("Scientific Core v3 covariance", () => {
   it("accepts singular positive-semidefinite matrices", () => {
     assert.equal(new CovarianceMatrix([[1, 1], [1, 1]]).at(1, 1), 1);
   });
+  it("accepts valid matrices with extreme diagonal scale disparity", () => {
+    const sigma = new CovarianceMatrix([[1e-20, 1e-10], [1e-10, 1]]);
+    assert.equal(sigma.size, 2);
+    assert.equal(new CovarianceMatrix([[1e-150, 0], [0, 1e150]]).size, 2);
+  });
   it("rejects asymmetric and indefinite matrices", () => {
     assert.throws(() => new CovarianceMatrix([[1, 0.2], [0.1, 1]]), /symmetric/);
     assert.throws(() => new CovarianceMatrix([[1, 2], [2, 1]]), /positive semidefinite/);
@@ -21,6 +26,9 @@ describe("Scientific Core v3 covariance", () => {
     assert.throws(() => new CovarianceMatrix([[1, 2]]), /square/);
     assert.throws(() => new CovarianceMatrix([[Number.NaN]]), /finite/);
     assert.throws(() => new CovarianceMatrix([[1]]).at(1, 0), /out of range/);
+  });
+  it("rejects nonzero covariance paired with zero variance", () => {
+    assert.throws(() => new CovarianceMatrix([[0, 1e-100], [1e-100, 1]]), /positive semidefinite/);
   });
 });
 
@@ -31,6 +39,13 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     assert.ok(Math.abs(z.value - (6 + Math.sin(2) + 9)) < 1e-12);
     assert.ok(Math.abs(z.gradient[0]! - (3 + Math.cos(2))) < 1e-12);
     assert.ok(Math.abs(z.gradient[1]! - 8) < 1e-12);
+  });
+  it("avoids squaring the divisor in the quotient derivative", () => {
+    const x = new Dual(1e308, [1]);
+    const y = new Dual(1e200, [0]);
+    const quotient = x.div(y);
+    assert.equal(quotient.value, 1e108);
+    assert.equal(quotient.gradient[0], 1e-200);
   });
   it("returns a finite zero gradient for the square root of a constant zero", () => {
     const result = Dual.constant(0, 2).sqrt();
