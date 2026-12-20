@@ -28,6 +28,13 @@ describe("Scientific Core v3 covariance", () => {
     assert.throws(() => new CovarianceMatrix([[1]], 1), /tolerance/);
     assert.throws(() => new CovarianceMatrix([[1]], Number.MAX_VALUE), /tolerance/);
   });
+  it("returns an exactly symmetric covariance after multi-output propagation", () => {
+    const sigma = new CovarianceMatrix([[2, 0.3, -0.2], [0.3, 5, 0.7], [-0.2, 0.7, 3]]);
+    const out = sigma.propagate([[1e8, -3, 0.125], [-0.75, 2e-8, 4], [2, -5, 1e-8]]);
+    assert.equal(out.at(0, 1), out.at(1, 0));
+    assert.equal(out.at(0, 2), out.at(2, 0));
+    assert.equal(out.at(1, 2), out.at(2, 1));
+  });
   it("rejects propagation overflow instead of returning non-finite covariance", () => {
     const sigma = new CovarianceMatrix([[1e308]]);
     assert.throws(() => sigma.propagate([[1e100]]), /overflow/);
