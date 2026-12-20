@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import {
@@ -199,15 +200,33 @@ function createHumanitusMcpServer(): McpServer {
 function isAuthorized(request: Request): boolean {
   const expected = process.env.HUMANITUS_API_TOKEN;
   if (!expected) return true;
-  return request.header("authorization") === `Bearer ${expected}`;
+  const supplied = request.header("authorization") ?? "";
+  // Compare fixed-length digests in constant time to avoid leaking prefix matches.
+  const a = createHash("sha256").update(supplied).digest();
+  const b = createHash("sha256").update(`Bearer ${expected}`).digest();
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * CORS allow-list from HUMANITUS_ALLOWED_ORIGINS (comma-separated).
+ * Unset keeps permissive behaviour for local development only.
+ */
+function corsOrigin(): cors.CorsOptions["origin"] {
+  const raw = process.env.HUMANITUS_ALLOWED_ORIGINS?.trim();
+  if (!raw) return true;
+  return raw.split(",").map((origin) => origin.trim()).filter(Boolean);
 }
 
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? "0.0.0.0";
 const app = createMcpExpressApp({ host });
 
+if (!process.env.HUMANITUS_API_TOKEN) {
+  console.warn("[humanitus] HUMANITUS_API_TOKEN is not set: /mcp is unauthenticated. Do not expose this publicly.");
+}
+
 app.use(cors({
-  origin: true,
+  origin: corsOrigin(),
   methods: ["GET", "POST", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Mcp-Protocol-Version"],
   exposedHeaders: ["Mcp-Session-Id"],
