@@ -93,7 +93,12 @@ function createHumanitusMcpServer(): McpServer {
     {
       title: "Identifier le domaine Humanitus",
       description: "Détermine le domaine principal et les modules complémentaires d'une demande, sans produire de conclusion factuelle.",
-      inputSchema: requestSchema,
+      inputSchema: {
+        query: z.string().min(3).max(12_000),
+        locale: z.string().default("fr-FR"),
+        requestedDomain: domainSchema.optional(),
+      },
+      _meta: { ui: { resourceUri: WIDGET_URI } },
       outputSchema: z.object({
         primaryDomain: domainSchema,
         modules: z.array(domainSchema),
@@ -124,7 +129,8 @@ function createHumanitusMcpServer(): McpServer {
     {
       title: "Capacités Humanitus",
       description: "Liste les domaines, outils et limites fonctionnelles de cette version de Humanitus Core.",
-      inputSchema: z.object({}),
+      inputSchema: {},
+      _meta: { ui: { resourceUri: WIDGET_URI } },
       outputSchema: z.object({
         name: z.string(),
         version: z.string(),
