@@ -124,7 +124,13 @@ export class Dual {
 
   exp(): Dual {
     const result = Math.exp(this.value);
-    return new Dual(result, this.gradient.map((x) => result * x));
+    return new Dual(result, this.gradient.map((x) => {
+      if (x === 0 || result !== 0) return result * x;
+      // Math.exp may underflow to zero while exp(value) * gradient is
+      // representable. Recombine in log space only for this underflow case.
+      const magnitude = Math.exp(this.value + Math.log(Math.abs(x)));
+      return Math.sign(x) * magnitude;
+    }));
   }
 
   log(): Dual {
