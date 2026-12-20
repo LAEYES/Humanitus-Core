@@ -140,7 +140,7 @@ function createHumanitusMcpServer(): McpServer {
         limitations: z.array(z.string()),
       }),
     },
-    async (_args) => {
+    async (_args: Record<string, never>) => {
       const result = {
         name: "Humanitus Core",
         version: VERSION,
@@ -177,7 +177,7 @@ function createHumanitusMcpServer(): McpServer {
         count: z.number(),
       }),
     },
-    async (_args) => {
+    async (_args: Record<string, never>) => {
       const descriptors = modelRegistry.list();
       const models = await Promise.all(descriptors.map(async (descriptor) => ({
         ...descriptor,
