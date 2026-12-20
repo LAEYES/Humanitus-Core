@@ -1,16 +1,18 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import {
   registerAppResource,
   registerAppTool,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
+import { McpServer } from "@modelcontextprotocol/server";
+import cors from "cors";
+import type { Request, Response } from "express";
 import { z } from "zod";
 import { analyzeRequest } from "./core/analyzer.js";
 import { routeRequest } from "./core/router.js";
 import { HUMANITUS_DOMAINS } from "./core/types.js";
-import { readFileSync } from "node:fs";
 
 const VERSION = "0.1.0";
 const MCP_PATH = "/mcp";
@@ -18,11 +20,11 @@ const WIDGET_URI = "ui://humanitus/analysis.html";
 const widgetHtml = readFileSync(new URL("../public/humanitus.html", import.meta.url), "utf8");
 
 const domainSchema = z.enum(HUMANITUS_DOMAINS);
-const requestSchema = {
+const requestSchema = z.object({
   query: z.string().min(3).max(12_000),
   locale: z.string().default("fr-FR"),
   requestedDomain: domainSchema.optional(),
-};
+});
 const analysisOutputSchema = z.object({
   requestId: z.string(),
   selectedModule: domainSchema,
@@ -48,7 +50,7 @@ function createHumanitusMcpServer(): McpServer {
     server,
     "humanitus-analysis-widget",
     WIDGET_URI,
-    {},
+    { mimeType: RESOURCE_MIME_TYPE },
     async () => ({
       contents: [{
         uri: WIDGET_URI,
@@ -118,7 +120,7 @@ function createHumanitusMcpServer(): McpServer {
     {
       title: "Capacités Humanitus",
       description: "Liste les domaines, outils et limites fonctionnelles de cette version de Humanitus Core.",
-      inputSchema: {},
+      inputSchema: z.object({}),
       outputSchema: z.object({
         name: z.string(),
         version: z.string(),
@@ -151,88 +153,72 @@ function createHumanitusMcpServer(): McpServer {
   return server;
 }
 
-function isAuthorized(request: IncomingMessage): boolean {
+function isAuthorized(request: Request): boolean {
   const expected = process.env.HUMANITUS_API_TOKEN;
   if (!expected) return true;
-  const authorization = request.headers.authorization ?? "";
-  return authorization === `Bearer ${expected}`;
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
-  res.end(JSON.stringify(body));
+  return request.header("authorization") === `Bearer ${expected}`;
 }
 
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? "0.0.0.0";
+const app = createMcpExpressApp({ host });
 
-const httpServer = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+app.use(cors({
+  origin: true,
+  methods: ["GET", "POST", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "Mcp-Protocol-Version"],
+  exposedHeaders: ["Mcp-Session-Id"],
+}));
 
-  if (url.pathname === "/health" && req.method === "GET") {
-    sendJson(res, 200, { ok: true, service: "humanitus-core", version: VERSION });
-    return;
-  }
+app.get("/", (_req: Request, res: Response) => {
+  res.json({
+    service: "Humanitus Core MCP",
+    version: VERSION,
+    endpoint: MCP_PATH,
+    health: "/health",
+  });
+});
 
-  if (url.pathname === "/" && req.method === "GET") {
-    sendJson(res, 200, {
-      service: "Humanitus Core MCP",
-      version: VERSION,
-      endpoint: MCP_PATH,
-      health: "/health",
-    });
-    return;
-  }
+app.get("/health", (_req: Request, res: Response) => {
+  res.json({ ok: true, service: "humanitus-core", version: VERSION });
+});
 
-  if (url.pathname !== MCP_PATH) {
-    sendJson(res, 404, { error: "Not found" });
-    return;
-  }
-
-  if (req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type, authorization, mcp-session-id, mcp-protocol-version",
-      "Access-Control-Expose-Headers": "Mcp-Session-Id",
-    });
-    res.end();
-    return;
-  }
-
-  if (!["GET", "POST", "DELETE"].includes(req.method ?? "")) {
-    sendJson(res, 405, { error: "Method not allowed" });
-    return;
-  }
-
+app.all(MCP_PATH, async (req: Request, res: Response) => {
   if (!isAuthorized(req)) {
-    sendJson(res, 401, { error: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
+  if (!["GET", "POST", "DELETE"].includes(req.method)) {
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
 
   const server = createHumanitusMcpServer();
-  const transport = new StreamableHTTPServerTransport({
+  const transport = new NodeStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
-    enableJsonResponse: true,
   });
 
   res.on("close", () => {
-    void transport.close();
-    void server.close();
+    void transport.close().catch(() => undefined);
+    void server.close().catch(() => undefined);
   });
 
   try {
     await server.connect(transport);
-    await transport.handleRequest(req, res);
+    await transport.handleRequest(req, res, req.body);
   } catch (error) {
     console.error("Humanitus MCP request failed:", error);
-    if (!res.headersSent) sendJson(res, 500, { error: "Internal server error" });
+    if (!res.headersSent) {
+      res.status(500).json({
+        jsonrpc: "2.0",
+        error: { code: -32603, message: "Internal server error" },
+        id: null,
+      });
+    }
   }
 });
 
-httpServer.listen(port, host, () => {
+app.listen(port, host, () => {
   console.log(`Humanitus Core MCP listening on http://${host}:${port}${MCP_PATH}`);
 });
