@@ -104,8 +104,14 @@ export class Dual {
     this.#assertSameDimension(other);
     if (other.value === 0) throw new RangeError("Division by zero");
     const quotient = this.value / other.value;
-    return new Dual(quotient, this.gradient.map((x, i) =>
-      x / other.value - quotient * (other.gradient[i]! / other.value)));
+    return new Dual(quotient, this.gradient.map((x, i) => {
+      const numerator = sumProducts(x, 1, -quotient, other.gradient[i]!);
+      // If the numerator itself is outside the number range, divide the
+      // terms first: the final quotient derivative may still be representable.
+      return Number.isFinite(numerator)
+        ? numerator / other.value
+        : x / other.value - quotient * (other.gradient[i]! / other.value);
+    }));
   }
 
   sin(): Dual {
