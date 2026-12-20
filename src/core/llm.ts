@@ -27,7 +27,7 @@ export async function enrichWithLegacyModel(result: HumanitusAnalysis, query: st
           "Question :",
           query,
           "Réponse :",
-        ].join("\\n"),
+        ].join("\n"),
         max_new_tokens: 192,
         temperature: 0.35,
         top_p: 0.9,
