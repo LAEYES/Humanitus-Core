@@ -5,3 +5,4 @@ dist/
 !.env.example
 coverage/
 .DS_Store
+__pycache__/\n*.egg-info/\nplugin/server/humanitus-mcp.mjs\n
