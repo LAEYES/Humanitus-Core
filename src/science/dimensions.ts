@@ -25,11 +25,11 @@ export function sameDimension(a: Dimension, b: Dimension): boolean {
 }
 
 export function multiplyDimensions(a: Dimension, b: Dimension): Dimension {
-  return a.map((power, index) => power + b[index]) as unknown as Dimension;
+  return a.map((power, index) => power + b[index]!) as unknown as Dimension;
 }
 
 export function divideDimensions(a: Dimension, b: Dimension): Dimension {
-  return a.map((power, index) => power - b[index]) as unknown as Dimension;
+  return a.map((power, index) => power - b[index]!) as unknown as Dimension;
 }
 
 export function powerDimension(a: Dimension, exponent: number): Dimension {
