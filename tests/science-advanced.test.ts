@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { divideDimensions, multiplyDimensions, sameDimension } from "../src/science/dimensions.js";
 import { convert } from "../src/science/units.js";
-import { add, divide, multiply, quantity } from "../src/science/quantity.js";
+import { add, divide, multiply, quantity, subtract } from "../src/science/quantity.js";
 import { Rational } from "../src/science/rational.js";
 
 describe("Humanitus Scientific Core v1", () => {
@@ -39,14 +39,12 @@ describe("Humanitus Scientific Core v1", () => {
     const a = quantity(10, "m", 1);
     const b = quantity(4, "m", 2);
     assert.ok(Math.abs(add(a, b, 1).uncertainty - Math.sqrt(7)) < 1e-12);
-    assert.ok(Math.abs(subtractForTest(a, b).uncertainty - Math.sqrt(5)) < 1e-12);
+    assert.ok(Math.abs(subtract(a, b, 1).uncertainty - Math.sqrt(3)) < 1e-12);
     assert.throws(() => add(a, b, 3), /Cauchy-Schwarz/);
   });
 
   it("supports exact rational arithmetic without floating-point rounding", () => {
-    const oneTenth = Rational.parse("0.1");
-    const twoTenths = Rational.parse("2e-1");
-    assert.equal(oneTenth.add(twoTenths).toString(), "3/10");
+    assert.equal(Rational.parse("0.1").add(Rational.parse("2e-1")).toString(), "3/10");
     assert.equal(Rational.parse("1").divide(Rational.parse("3")).toString(), "1/3");
     assert.equal(Rational.parse("1.25").multiply(Rational.parse("8")).toString(), "10");
   });
@@ -56,8 +54,3 @@ describe("Humanitus Scientific Core v1", () => {
     assert.throws(() => divide(quantity(1, "m"), quantity(0, "s")), /Division by zero/);
   });
 });
-
-function subtractForTest(a: ReturnType<typeof quantity>, b: ReturnType<typeof quantity>) {
-  // Difference variance: 1²·1² + (-1)²·2² - 2·1·(-1)·1 = 7.
-  return add(a, b, -1);
-}
