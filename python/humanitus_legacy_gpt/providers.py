@@ -92,4 +92,3 @@ class OpenAILegacyCompletionProvider:
             },
             warnings=("Historic GPT-3-era endpoint; availability depends on current provider access and model retirement status.",),
         )
-"
