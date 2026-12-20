@@ -11,7 +11,7 @@ export class CovarianceMatrix {
   readonly #values: readonly (readonly number[])[];
 
   constructor(values: readonly (readonly number[])[], tolerance = 1e-12) {
-    if (!Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Invalid tolerance");
+    if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance >= 1) throw new RangeError("Invalid tolerance");
     const n = values.length;
     if (n === 0 || values.some((row) => row.length !== n)) {
       throw new RangeError("Covariance matrix must be non-empty and square");
@@ -126,13 +126,13 @@ export class CovarianceMatrix {
     const temp = Array.from({ length: m }, (_, i) =>
       Array.from({ length: n }, (_, j) => {
         let sum = 0;
-        for (let k = 0; k < n; k++) sum += jacobian[i]![k]! * this.#values[k]![j]!;
+        for (let k = 0; k < n; k++) { sum += jacobian[i]![k]! * this.#values[k]![j]!; if (!Number.isFinite(sum)) throw new RangeError("Covariance propagation overflow"); }
         return sum;
       }));
     const result = Array.from({ length: m }, (_, i) =>
       Array.from({ length: m }, (_, j) => {
         let sum = 0;
-        for (let k = 0; k < n; k++) sum += temp[i]![k]! * jacobian[j]![k]!;
+        for (let k = 0; k < n; k++) { sum += temp[i]![k]! * jacobian[j]![k]!; if (!Number.isFinite(sum)) throw new RangeError("Covariance propagation overflow"); }
         return sum;
       }));
     return new CovarianceMatrix(result);
