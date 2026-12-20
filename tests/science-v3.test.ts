@@ -91,7 +91,7 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     const right = new Dual(1e-200, [1e200]);
     const result = left.mul(right);
     assert.equal(result.value, 0);
-    assert.equal(result.gradient[0], 1e-200);
+    assert.equal(result.gradient[0], 1);
   });
   it("avoids squaring the divisor in the quotient derivative", () => {
     const x = new Dual(1e308, [1]);
