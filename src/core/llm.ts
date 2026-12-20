@@ -39,7 +39,14 @@ export async function enrichWithLegacyModel(result: HumanitusAnalysis, query: st
     if (typeof generated.text !== "string" || !generated.text.trim()) throw new Error("empty_generation");
     return {
       ...result,
-      summary: generated.text.trim(),
+      // Preserve the deterministic summary; model output is explicitly unverified.
+      sections: [
+        ...result.sections,
+        {
+          title: `Brouillon expérimental (${generated.model}, non vérifié)`,
+          items: [generated.text.trim()],
+        },
+      ],
       limitations: [...result.limitations, `Génération linguistique par ${generated.model}; sortie non vérifiée factuellement.`, ...(generated.warnings ?? [])],
     };
   } catch {
