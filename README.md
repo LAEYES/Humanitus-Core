@@ -88,3 +88,15 @@ This is an executable routing and analysis-framework scaffold, not yet a full re
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Foundation Kernel v1
+
+The foundation kernel adds deterministic, provider-neutral contracts for evidence provenance and claim validation:
+
+- `src/foundation/contracts.ts`: typed evidence, claim, analysis and validation contracts.
+- `src/foundation/evidence.ts`: HTTP(S) source, timestamp, metadata and SHA-256 fingerprint validation.
+- `src/foundation/quality-gate.ts`: claim/evidence referential integrity and confidence-bound checks.
+- `src/foundation/pipeline.ts`: deterministic quality report before downstream use.
+- `tests/foundation.test.ts`: regression tests for accepted and rejected evidence/claim structures.
+
+The quality gate validates structure and provenance only. It does not prove that a source is authentic, that an excerpt supports a claim, or that a claim is true. Those require retrieval, source verification and semantic entailment checks in later modules.
