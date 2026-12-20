@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Humanitus — Analyse</title>
+  <style>
+    :root { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    body { margin: 0; padding: 16px; background: transparent; color: inherit; }
+    main { display: grid; gap: 12px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 1.05rem; }
+    .tag { border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px; font-size: .75rem; opacity: .8; }
+    #summary, section { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 12px; padding: 12px; }
+    h2 { font-size: .9rem; margin: 0 0 8px; }
+    p, li { font-size: .85rem; line-height: 1.45; }
+    p { margin: 0; }
+    ul { margin: 0; padding-left: 18px; }
+    li + li { margin-top: 5px; }
+    .muted { opacity: .7; }
+    #empty { padding: 18px; text-align: center; border: 1px dashed currentColor; border-radius: 12px; opacity: .7; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Humanitus Core</h1>
+      <span class="tag" id="module">En attente</span>
+    </header>
+    <div id="empty">Le résultat d'analyse apparaîtra ici après l'appel de l'outil Humanitus.</div>
+    <div id="result" hidden>
+      <div id="summary"></div>
+      <div id="sections"></div>
+      <section>
+        <h2>État des preuves</h2>
+        <p id="evidence"></p>
+        <p class="muted" id="confidence"></p>
+      </section>
+      <section id="safety-section" hidden>
+        <h2>Prudence</h2>
+        <p id="safety"></p>
+      </section>
+      <section>
+        <h2>Limites</h2>
+        <ul id="limitations"></ul>
+      </section>
+    </div>
+  </main>
+  <script>
+    const empty = document.querySelector("#empty");
+    const resultRoot = document.querySelector("#result");
+    const moduleEl = document.querySelector("#module");
+    const pending = new Map();
+    let rpcId = 0;
+
+    function request(method, params) {
+      return new Promise((resolve, reject) => {
+        const id = ++rpcId;
+        pending.set(id, { resolve, reject });
+        window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+      });
+    }
+
+    function notify(method, params = {}) {
+      window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+    }
+
+    function render(data) {
+      if (!data || typeof data !== "object") return;
+      empty.hidden = true;
+      resultRoot.hidden = false;
+      moduleEl.textContent = data.selectedModule ?? "Humanitus";
+      document.querySelector("#summary").textContent = data.summary ?? "";
+      document.querySelector("#evidence").textContent = data.evidenceStatus ?? "";
+      document.querySelector("#confidence").textContent = "Confiance : " + (data.confidence ?? "non classée");
+      const sections = document.querySelector("#sections");
+      sections.replaceChildren();
+      for (const section of data.sections ?? []) {
+        const article = document.createElement("section");
+        const title = document.createElement("h2");
+        title.textContent = section.title;
+        const list = document.createElement("ul");
+        for (const item of section.items ?? []) {
+          const li = document.createElement("li");
+          li.textContent = item;
+          list.appendChild(li);
+        }
+        article.append(title, list);
+        sections.appendChild(article);
+      }
+      const safetySection = document.querySelector("#safety-section");
+      safetySection.hidden = !data.safetyNotice;
+      document.querySelector("#safety").textContent = data.safetyNotice ?? "";
+      const limitations = document.querySelector("#limitations");
+      limitations.replaceChildren();
+      for (const item of data.limitations ?? []) {
+        const li = document.createElement("li");
+        li.textContent = item;
+        limitations.appendChild(li);
+      }
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent) return;
+      const message = event.data;
+      if (!message || message.jsonrpc !== "2.0") return;
+      if (typeof message.id === "number") {
+        const item = pending.get(message.id);
+        if (!item) return;
+        pending.delete(message.id);
+        if (message.error) item.reject(message.error);
+        else item.resolve(message.result);
+        return;
+      }
+      if (message.method === "ui/notifications/tool-result") {
+        render(message.params?.structuredContent);
+      }
+    });
+
+    async function initialize() {
+      try {
+        await request("ui/initialize", {
+          appInfo: { name: "humanitus-core", version: "0.1.0" },
+          appCapabilities: {},
+          protocolVersion: "2026-01-26"
+        });
+        notify("ui/notifications/initialized");
+      } catch (error) {
+        empty.textContent = "Interface prête à recevoir les résultats via le protocole MCP Apps.";
+      }
+    }
+    void initialize();
+  </script>
+</body>
+</html>

@@ -38,6 +38,22 @@ function normalize(value: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+/**
+ * Splits a query into normalized whole words. Apostrophes, hyphens and
+ * punctuation are separators, so "l'hôpital" yields "hopital".
+ */
+function tokenize(value: string): Set<string> {
+  return new Set(normalize(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+}
+
+/**
+ * Whole-word match with tolerance for regular French/English plurals
+ * (-s, -x). Substring matching is deliberately avoided.
+ */
+function matchesWholeWord(tokens: Set<string>, term: string): boolean {
+  return tokens.has(term) || tokens.has(`${term}s`) || tokens.has(`${term}x`);
+}
+
 export function routeRequest(request: HumanitusRequest): RouteDecision {
   if (request.requestedDomain) {
     return {
@@ -54,13 +70,17 @@ export function routeRequest(request: HumanitusRequest): RouteDecision {
     };
   }
 
-  const query = normalize(request.query);
+  const tokens = tokenize(request.query);
   const scores: DomainScore[] = HUMANITUS_DOMAINS.map((domain) => {
     if (domain === "general") {
       return { domain, score: 0.1, signals: [] };
     }
     const signals = DOMAIN_TERMS[domain]
-      .filter((term) => query.includes(normalize(term)));
+      .filter((term) => matchesWholeWord(tokens, normalize(term)))
+      // "soin" and "soins" are both listed; one word must count once.
+      .filter((term, _i, matched) => !matched.some(
+        (other) => other !== term && (term === `${other}s` || term === `${other}x`),
+      ));
     const score = Math.min(0.98, signals.length * 0.22);
     return { domain, score, signals };
   });

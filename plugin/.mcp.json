@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "humanitus-core": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/humanitus-mcp.mjs"]
+    }
+  }
+}

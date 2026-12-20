@@ -1,0 +1,9 @@
+{
+  "name": "humanitus",
+  "version": "0.1.0",
+  "description": "Humanitus Core: deterministic routing and structured analysis across health, science, industry, economy and general domains.",
+  "author": { "name": "LAEYES" },
+  "repository": "https://github.com/LAEYES/Humanitus-Core",
+  "license": "Apache-2.0",
+  "keywords": ["humanitus", "analysis", "mcp", "public health", "science"]
+}
