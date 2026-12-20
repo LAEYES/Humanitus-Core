@@ -18,6 +18,14 @@ describe("Scientific Core v3 covariance", () => {
     assert.equal(sigma.size, 2);
     assert.equal(new CovarianceMatrix([[1e-150, 0], [0, 1e150]]).size, 2);
   });
+  it("rejects tolerances outside the supported relative range", () => {
+    assert.throws(() => new CovarianceMatrix([[1]], 1), /tolerance/);
+    assert.throws(() => new CovarianceMatrix([[1]], Number.MAX_VALUE), /tolerance/);
+  });
+  it("rejects propagation overflow instead of returning non-finite covariance", () => {
+    const sigma = new CovarianceMatrix([[1e308]]);
+    assert.throws(() => sigma.propagate([[1e100]]), /overflow/);
+  });
   it("rejects asymmetric and indefinite matrices", () => {
     assert.throws(() => new CovarianceMatrix([[1, 0.2], [0.1, 1]]), /symmetric/);
     assert.throws(() => new CovarianceMatrix([[1, 2], [2, 1]]), /positive semidefinite/);
@@ -46,6 +54,13 @@ describe("Scientific Core v3 forward automatic differentiation", () => {
     const quotient = x.div(y);
     assert.equal(quotient.value, 1e108);
     assert.equal(quotient.gradient[0], 1e-200);
+  });
+  it("keeps a representable quotient derivative when the unscaled product would overflow", () => {
+    const x = new Dual(1e300, [0]);
+    const y = new Dual(1e100, [1e200]);
+    const result = x.div(y);
+    assert.equal(result.value, 1e200);
+    assert.equal(result.gradient[0], -1e300);
   });
   it("returns a finite zero gradient for the square root of a constant zero", () => {
     const result = Dual.constant(0, 2).sqrt();
