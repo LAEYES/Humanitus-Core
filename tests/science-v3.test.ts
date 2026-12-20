@@ -18,6 +18,12 @@ describe("Scientific Core v3 covariance", () => {
     assert.equal(sigma.size, 2);
     assert.equal(new CovarianceMatrix([[1e-150, 0], [0, 1e150]]).size, 2);
   });
+  it("rejects negative variances even when another diagonal dominates the matrix scale", () => {
+    assert.throws(
+      () => new CovarianceMatrix([[1e308, 0], [0, -1]]),
+      /diagonal must be non-negative/,
+    );
+  });
   it("rejects tolerances outside the supported relative range", () => {
     assert.throws(() => new CovarianceMatrix([[1]], 1), /tolerance/);
     assert.throws(() => new CovarianceMatrix([[1]], Number.MAX_VALUE), /tolerance/);
