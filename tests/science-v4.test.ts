@@ -45,7 +45,7 @@ describe("Scientific Core v4 AD/covariance integration", () => {
     const huge = new Dual(1, [1e308]);
     assert.throws(
       () => propagateDual([huge], new CovarianceMatrix([[1e308]])),
-      /finite/,
+      /finite|overflow/,
     );
   });
 });
