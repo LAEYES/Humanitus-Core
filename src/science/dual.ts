@@ -12,9 +12,7 @@ export class Dual {
   }
 
   static constant(value: number, dimension: number): Dual {
-    if (!Number.isInteger(dimension) || dimension < 0) {
-      throw new RangeError("Invalid gradient dimension");
-    }
+    if (!Number.isInteger(dimension) || dimension < 0) throw new RangeError("Invalid gradient dimension");
     return new Dual(value, Array<number>(dimension).fill(0));
   }
 
@@ -36,52 +34,34 @@ export class Dual {
 
   add(other: Dual): Dual {
     this.#assertSameDimension(other);
-    return new Dual(
-      this.value + other.value,
-      this.gradient.map((x, i) => x + other.gradient[i]!),
-    );
+    return new Dual(this.value + other.value, this.gradient.map((x, i) => x + other.gradient[i]!));
   }
 
   sub(other: Dual): Dual {
     this.#assertSameDimension(other);
-    return new Dual(
-      this.value - other.value,
-      this.gradient.map((x, i) => x - other.gradient[i]!),
-    );
+    return new Dual(this.value - other.value, this.gradient.map((x, i) => x - other.gradient[i]!));
   }
 
   mul(other: Dual): Dual {
     this.#assertSameDimension(other);
-    return new Dual(
-      this.value * other.value,
-      this.gradient.map((x, i) =>
-        x * other.value + this.value * other.gradient[i]!),
-    );
+    return new Dual(this.value * other.value,
+      this.gradient.map((x, i) => x * other.value + this.value * other.gradient[i]!));
   }
 
   div(other: Dual): Dual {
     this.#assertSameDimension(other);
     if (other.value === 0) throw new RangeError("Division by zero");
-    const denominator = other.value * other.value;
-    return new Dual(
-      this.value / other.value,
-      this.gradient.map((x, i) =>
-        (x * other.value - this.value * other.gradient[i]!) / denominator),
-    );
+    const quotient = this.value / other.value;
+    return new Dual(quotient, this.gradient.map((x, i) =>
+      (x - quotient * other.gradient[i]!) / other.value));
   }
 
   sin(): Dual {
-    return new Dual(
-      Math.sin(this.value),
-      this.gradient.map((x) => Math.cos(this.value) * x),
-    );
+    return new Dual(Math.sin(this.value), this.gradient.map((x) => Math.cos(this.value) * x));
   }
 
   cos(): Dual {
-    return new Dual(
-      Math.cos(this.value),
-      this.gradient.map((x) => -Math.sin(this.value) * x),
-    );
+    return new Dual(Math.cos(this.value), this.gradient.map((x) => -Math.sin(this.value) * x));
   }
 
   exp(): Dual {
@@ -90,30 +70,18 @@ export class Dual {
   }
 
   log(): Dual {
-    if (this.value <= 0) {
-      throw new RangeError("Logarithm requires a positive value");
-    }
-    return new Dual(
-      Math.log(this.value),
-      this.gradient.map((x) => x / this.value),
-    );
+    if (this.value <= 0) throw new RangeError("Logarithm requires a positive value");
+    return new Dual(Math.log(this.value), this.gradient.map((x) => x / this.value));
   }
 
   sqrt(): Dual {
-    if (this.value < 0) {
-      throw new RangeError("Square root requires a non-negative value");
-    }
+    if (this.value < 0) throw new RangeError("Square root requires a non-negative value");
     if (this.value === 0) {
-      if (this.gradient.some((x) => x !== 0)) {
-        throw new RangeError("Square root derivative is undefined at zero");
-      }
+      if (this.gradient.some((x) => x !== 0)) throw new RangeError("Square root derivative is undefined at zero");
       return new Dual(0, this.gradient);
     }
     const result = Math.sqrt(this.value);
-    return new Dual(
-      result,
-      this.gradient.map((x) => x / (2 * result)),
-    );
+    return new Dual(result, this.gradient.map((x) => x / (2 * result)));
   }
 
   pow(exponent: number): Dual {
@@ -123,12 +91,7 @@ export class Dual {
       throw new RangeError("Power is outside the real differentiable domain");
     }
     const result = this.value ** exponent;
-    const derivative = exponent === 0
-      ? 0
-      : exponent * this.value ** (exponent - 1);
-    return new Dual(
-      result,
-      this.gradient.map((x) => derivative * x),
-    );
+    const derivative = exponent === 0 ? 0 : exponent * this.value ** (exponent - 1);
+    return new Dual(result, this.gradient.map((x) => derivative * x));
   }
 }
